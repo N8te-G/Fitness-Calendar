@@ -68,7 +68,9 @@ body::before {
   padding-right: max(16px, env(safe-area-inset-right, 0px));
 }
 .top-inner { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 10px; }
-.brand { display: flex; flex-direction: column; min-width: 0; }
+.brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.brand-logo { width: 44px; height: 44px; flex: none; border-radius: 11px; box-shadow: 0 2px 6px rgba(8, 38, 54, 0.18); }
+.brand-text { display: flex; flex-direction: column; min-width: 0; }
 h1 { font: 700 1.35rem/1.1 var(--font-display); margin: 0; letter-spacing: -0.01em; }
 .status { font-size: 0.75rem; color: var(--muted); }
 .icon-btn {
@@ -225,12 +227,13 @@ textarea {
 .weights { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
 .weights th { text-align: left; font-weight: 600; color: var(--muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; padding: 4px 0; }
 .weights th:not(:first-child), .weights td:not(:first-child) { text-align: right; padding-left: 14px; white-space: nowrap; }
-.sub-head { font: 600 0.85rem var(--font-body); margin: 4px 0 -4px; }
+.sub-head { font: 600 0.85rem/1.4 var(--font-body); margin: 10px 0 8px; }
 .weights td { padding: 5px 0; border-top: 1px solid var(--line); }
 .up { color: var(--elevated); font-weight: 600; }
 .down { color: var(--muted); }
-.episodes { display: grid; gap: 4px; font-size: 0.85rem; }
-.episodes div { display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); padding-top: 5px; }
+.episodes { display: grid; font-size: 0.85rem; }
+.episodes div { display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); padding: 9px 0; }
+.episodes div:last-child { padding-bottom: 0; }
 
 /* History */
 .history { display: grid; }
