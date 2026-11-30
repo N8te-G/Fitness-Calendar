@@ -40,6 +40,10 @@ const Z_CAP = 4;
 const DEAD_ZONE = 0.5;
 // Hard training lowers HRV and raises heart rate the next morning, like early illness does.
 // After an unusually hard day, exercise-sensitive metrics count for less.
+// Alcohol the evening before moves the same overnight signals. Logged in the morning check-in:
+// 0 none, 1 for 1–2 drinks, 2 for 3 or more.
+export const ALCOHOL = { labels: { 1: "1–2 drinks", 2: "3+ drinks" }, damp: { 1: 0.8, 2: 0.6 } };
+
 export const TRAINING = { hard: 2, moderate: 1.5, hardDamp: 0.6, moderateDamp: 0.8, absoluteHard: 200, minDays: 5 };
 // A metric is listed as a reason once it is this many SDs the wrong way.
 const REASON_Z = 1.5;
@@ -76,6 +80,12 @@ export function selfParts(checkin) {
 export function selfScore(checkin) {
   const p = selfParts(checkin);
   return p.rating + p.symptoms;
+}
+
+/** 0 none, 1 for 1–2 drinks, 2 for 3+ drinks, from the morning check-in. */
+export function alcoholLevel(checkin) {
+  const a = Number(checkin?.alcohol);
+  return a === 1 || a === 2 ? a : 0;
 }
 
 export function selfSick(checkin) {
@@ -134,6 +144,9 @@ export function assess(days, checkins = {}, weights = null) {
     const t = toT(date);
     const training = trainingContext(sorted, i, t);
     const checkin = checkins[date] || null;
+    const alcohol = alcoholLevel(checkin);
+    // Hard training and alcohol both dampen the same metrics: use the stronger, not both.
+    const damp = Math.min(training.damp, ALCOHOL.damp[alcohol] ?? 1);
     const z = {};
     let phys = 0;
     let ready = false;
@@ -159,7 +172,7 @@ export function assess(days, checkins = {}, weights = null) {
         if (entry.value != null) {
           entry.z = (entry.value - med) / sd;
           entry.zBad = Math.min(Z_CAP, Math.max(0, entry.z * cfg.bad - DEAD_ZONE));
-          phys += w(key) * entry.zBad * (cfg.exercise ? training.damp : 1);
+          phys += w(key) * entry.zBad * (cfg.exercise ? damp : 1);
         }
         if (key === "hrv") ready = true;
       }
@@ -178,9 +191,10 @@ export function assess(days, checkins = {}, weights = null) {
       .sort((a, b) => w(b[0]) * b[1].zBad - w(a[0]) * a[1].zBad)
       .map(([key, e]) => ({ key, value: e.value, median: e.median, sd: e.sd, z: e.z }));
 
-    out.push({ date, metrics, checkin, z, phys, persist, self, selfParts: selfParts(checkin), score, level, reasons, ready, training });
+    out.push({ date, metrics, checkin, z, phys, persist, self, selfParts: selfParts(checkin), score, level, reasons, ready, training, alcohol, damp });
 
-    if (selfSick(checkin) || level === "elevated" || level === "high") excluded.add(date);
+    // Unwell days, and mornings after 3+ drinks, stay out of later baselines.
+    if (selfSick(checkin) || alcohol === 2 || level === "elevated" || level === "high") excluded.add(date);
     prevPhys = phys;
     prevDate = date;
   }
@@ -260,6 +274,7 @@ export function learn(results, checkins) {
       alerts++;
       continue;
     }
+    if (r.alcohol) continue; // a warning after drinking isn't counted as a false alarm
     const after = [0, 1, 2, 3].map((k) => checkins[addDays(r.date, k)]).filter(Boolean);
     if (after.length < 2) continue; // not enough check-ins to know
     alerts++;
@@ -279,7 +294,7 @@ export function learn(results, checkins) {
       const vals = [...Array(LEARNING.signalDays)].map((_, k) => byDate[addDays(ep.onset, -(k + 1))]?.z?.[key]?.zBad).filter((v) => v != null);
       if (vals.length) pre.push(Math.max(...vals));
     }
-    const healthy = results.filter((r) => r.checkin && !selfSick(r.checkin) && !sickNear.has(r.date)).map((r) => r.z?.[key]?.zBad).filter((v) => v != null);
+    const healthy = results.filter((r) => r.checkin && !selfSick(r.checkin) && !r.alcohol && !sickNear.has(r.date)).map((r) => r.z?.[key]?.zBad).filter((v) => v != null);
     const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
     signals[key] = { pre: mean(pre), healthy: mean(healthy), episodes: pre.length };
   }

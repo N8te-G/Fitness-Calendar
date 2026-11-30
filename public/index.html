@@ -52,6 +52,12 @@
       <fieldset class="symptoms" id="symptoms">
         <legend>Any symptoms?</legend>
       </fieldset>
+      <fieldset class="symptoms alcohol">
+        <legend>Alcohol last night?</legend>
+        <label><input type="radio" name="alcohol" value="0" id="alc-0" checked><span>None</span></label>
+        <label><input type="radio" name="alcohol" value="1" id="alc-1"><span>1–2 drinks</span></label>
+        <label><input type="radio" name="alcohol" value="2" id="alc-2"><span>3+ drinks</span></label>
+      </fieldset>
       <label class="note" for="checkin-note">
         <span>Note <small>(optional)</small></span>
         <textarea id="checkin-note" rows="2" maxlength="1000" placeholder="e.g. partner has a cold, long-haul flight, late night"></textarea>
@@ -117,6 +123,7 @@
   <footer class="about">
     <h2>How it works</h2>
     <p>Your baseline is the median of the previous 60 days for each metric. The normal range is about one standard deviation either side, measured robustly so one odd night doesn't move it. Every morning, last night's numbers are compared with that baseline. Overnight HRV counts most, then resting heart rate, skin temperature change, sleep breathing rate, overnight average heart rate, sleep SpO2, sleep score, overnight Body Battery charge, stress, restless moments and times awake. After an unusually hard training day, heart rate and HRV count for less the next morning, since hard exercise moves them the same way illness does. Metrics your watch doesn't record are simply left out. Signals that last two days in a row add to the score, and so does your check-in. Days you were unwell are left out of the baseline.</p>
+    <p>If you log alcohol in your check-in, heart rate and HRV count for less that morning (80% after 1–2 drinks, 60% after 3 or more), since alcohol moves them the same way illness does. Mornings after 3 or more drinks are also left out of your baseline.</p>
     <p>Your check-ins also mark when you were really ill. The track record shows whether your body signals warned you beforehand. After three reported illnesses, the weightings start to lean towards the metrics that warned early for you, but research-based weightings always keep at least 70% of the say.</p>
     <p>This is an early-warning aid built on your own data, not a medical diagnosis. If you feel unwell, trust that over the score.</p>
   </footer>
