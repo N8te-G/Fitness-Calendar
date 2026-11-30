@@ -8,6 +8,7 @@ const LEVEL_TEXT = {
   high: { label: "High", headline: "Strong signs of strain or illness. Prioritise rest, and get medical advice if you feel unwell." },
   building: { label: "Building baseline", headline: "" },
 };
+const ALCOHOL = { 1: "1–2 drinks", 2: "3+ drinks" };
 const FEELINGS = { 1: "Unwell", 2: "Below par", 3: "Okay", 4: "Good", 5: "Great" };
 
 // ---------- dates ----------
@@ -207,10 +208,13 @@ function renderVerdict() {
     reasons.push(`<li>You reported feeling ${esc(FEELINGS[d.checkin.feeling].toLowerCase())}${sy.length ? `, with ${esc(sy.join(", "))}` : ""}</li>`);
   }
   if (d.persist) reasons.push(`<li>Body signals have been off two days running</li>`);
+  if (d.alcohol) {
+    reasons.push(`<li class="context">Alcohol last night (${ALCOHOL[d.alcohol]}): heart rate and HRV count ${Math.round(d.damp * 100)}% this morning, since alcohol moves them too.</li>`);
+  }
   if (d.training?.damp < 1) {
     const tr = d.training;
     const vs = tr.typical ? ` against your usual ${Math.round(tr.typical)}` : "";
-    reasons.push(`<li class="context">Hard training yesterday${tr.name ? ` (${esc(tr.name)})` : ""}: load ${Math.round(tr.load)}${vs}. Heart rate and HRV count ${Math.round(tr.damp * 100)}% this morning, since hard exercise moves them too.</li>`);
+    reasons.push(`<li class="context">Hard training yesterday${tr.name ? ` (${esc(tr.name)})` : ""}: load ${Math.round(tr.load)}${vs}. Heart rate and HRV count ${Math.round(d.damp * 100)}% this morning, since hard exercise moves them too.</li>`);
   }
 
   el.innerHTML = `
@@ -249,7 +253,8 @@ function renderCheckin() {
   const summary = $("checkin-summary");
   if (existing && !editing) {
     const sy = (existing.symptoms || []).map((k) => state.symptoms[k]).filter(Boolean);
-    summary.innerHTML = `<div><p><b>${existing.feeling} · ${esc(FEELINGS[existing.feeling])}</b>${sy.length ? ` · ${esc(sy.join(", "))}` : " · no symptoms"}</p>
+    const alc = ALCOHOL[existing.alcohol] ? ` · alcohol ${ALCOHOL[existing.alcohol]}` : "";
+    summary.innerHTML = `<div><p><b>${existing.feeling} · ${esc(FEELINGS[existing.feeling])}</b>${sy.length ? ` · ${esc(sy.join(", "))}` : " · no symptoms"}${esc(alc)}</p>
       ${existing.note ? `<p class="muted">${esc(existing.note)}</p>` : ""}</div>
       <button type="button" class="ghost" id="checkin-edit">Edit</button>`;
     summary.hidden = false;
@@ -266,6 +271,8 @@ function renderCheckin() {
         if (box) box.checked = true;
       }
       $("checkin-note").value = existing.note || "";
+      const alcBox = form.querySelector(`input[name=alcohol][value="${Number(existing.alcohol) || 0}"]`);
+      if (alcBox) alcBox.checked = true;
     }
     $("checkin-cancel").hidden = !existing;
     $("checkin-delete").hidden = !existing;
@@ -284,7 +291,7 @@ function trainingLine(d) {
   const typical = recent[Math.floor(recent.length / 2)];
   const load = prev?.metrics?.trainingLoad;
   const effect = d.training?.damp < 1
-    ? `Heart rate and HRV count ${Math.round(d.training.damp * 100)}% this morning.`
+    ? `Heart rate and HRV count ${Math.round(d.damp * 100)}% this morning.`
     : "No adjustment this morning.";
   const what = load > 0
     ? `Yesterday's training load ${Math.round(load)}${prev.metrics.trainingTop ? ` (${esc(prev.metrics.trainingTop)})` : ""}, against your usual ${Math.round(typical)} on a training day.`
@@ -407,7 +414,7 @@ function renderHistory() {
     const c = d.checkin;
     const sy = c ? (c.symptoms || []).map((k) => state.symptoms[k]).filter(Boolean) : [];
     const feel = c
-      ? `<b>${c.feeling} ${esc(FEELINGS[c.feeling])}</b>${sy.length ? ` · ${esc(sy.join(", "))}` : ""}${c.note ? ` · ${esc(c.note)}` : ""}`
+      ? `<b>${c.feeling} ${esc(FEELINGS[c.feeling])}</b>${sy.length ? ` · ${esc(sy.join(", "))}` : ""}${ALCOHOL[c.alcohol] ? ` · alcohol ${ALCOHOL[c.alcohol]}` : ""}${c.note ? ` · ${esc(c.note)}` : ""}`
       : `<span>No check-in</span>`;
     return `<div class="hrow"><span class="hdate">${esc(dayLabel(d.date))}</span>
       <span><span class="pill lv-${d.level}">${esc(d.level === "building" ? "Building" : LEVEL_TEXT[d.level].label)}</span></span>
@@ -458,7 +465,10 @@ $("checkin-form").addEventListener("submit", async (e) => {
     state = await api("/api/checkin", {
       method: "POST",
       headers: HEADERS,
-      body: JSON.stringify({ date: checkinDate, today, feeling: Number(feeling), symptoms, note: $("checkin-note").value }),
+      body: JSON.stringify({
+        date: checkinDate, today, feeling: Number(feeling), symptoms, note: $("checkin-note").value,
+        alcohol: Number(form.querySelector("input[name=alcohol]:checked")?.value || 0),
+      }),
     });
     editing = false;
     render();

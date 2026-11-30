@@ -44,5 +44,17 @@ assert.ok(Math.abs(sick.self - 1.9) < 1e-9, "check-in unaffected by training");
 seed = 3;
 const rest = scenario(0);
 assert.equal(assess(rest).at(-1).training.damp, 1);
+// Alcohol logged in the morning check-in dampens the same metrics.
+seed = 3; const after2 = assess(scenario(100), { [scenario(100).at(-1).date]: { feeling: 4, symptoms: [], alcohol: 1 } }).at(-1);
+seed = 3; const after3 = assess(scenario(100), { [scenario(100).at(-1).date]: { feeling: 4, symptoms: [], alcohol: 2 } }).at(-1);
+assert.equal(after2.damp, 0.8, "1–2 drinks: 80%");
+assert.equal(after3.damp, 0.6, "3+ drinks: 60%");
+assert.ok(Math.abs(after3.phys - easy.phys * 0.6) < 1e-9);
+// Hard training plus drinks: the stronger adjustment applies, not both multiplied.
+seed = 3; const both = assess(scenario(250), { [scenario(250).at(-1).date]: { feeling: 4, symptoms: [], alcohol: 1 } }).at(-1);
+assert.equal(both.damp, 0.6, "stronger of training (0.6) and alcohol (0.8)");
+// Unknown values count as none.
+seed = 3; assert.equal(assess(scenario(100), { [scenario(100).at(-1).date]: { feeling: 4, alcohol: "lots" } }).at(-1).damp, 1);
+
 console.log(`easy ${easy.phys.toFixed(2)} · moderate ${moderate.phys.toFixed(2)} · hard ${hard.phys.toFixed(2)}`);
 console.log("training tests passed");

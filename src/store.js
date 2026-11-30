@@ -214,7 +214,8 @@ export class Store extends DurableObject {
     }
     const symptoms = [...new Set((body.symptoms || []).filter((s) => s in SYMPTOMS))];
     const note = String(body.note || "").slice(0, 1000);
-    await this.ctx.storage.put(`checkin:${date}`, { feeling, symptoms, note, savedAt: new Date().toISOString() });
+    const alcohol = [0, 1, 2].includes(Number(body.alcohol)) ? Number(body.alcohol) : 0;
+    await this.ctx.storage.put(`checkin:${date}`, { feeling, symptoms, alcohol, note, savedAt: new Date().toISOString() });
   }
 
   async state(today) {
