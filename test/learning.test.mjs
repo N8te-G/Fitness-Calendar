@@ -59,4 +59,34 @@ for (const k of Object.keys(METRICS)) {
 }
 console.log("record", l.record);
 console.log("weights", Object.fromEntries(Object.entries(l.weights).map(([k, v]) => [k, `${l.research[k]} -> ${v.toFixed(3)}`])));
+// The real fortnight that exposed three problems (25 Nov–4 Dec).
+{
+  const days = [];
+  const ck = {};
+  const sigs = { "2026-11-25": 3, "2026-11-26": 2, "2026-11-27": 1.4, "2026-11-28": 1.3, "2026-11-29": 1.2, "2026-12-03": 3, "2026-12-04": 2 };
+  for (let i = 0; i < 50; i++) {
+    const date = addDays("2026-10-16", i);
+    const dip = sigs[date] || 0;
+    days.push({ date, metrics: { hrv: 35 + (i % 3) - dip * 4, rhr: 56 + (i % 2) + dip * 2 } });
+  }
+  ck["2026-11-25"] = { feeling: 2, symptoms: ["nose", "cough", "headache"] };
+  for (const d of ["2026-11-24", "2026-11-26", "2026-11-27", "2026-11-28", "2026-11-29", "2026-11-30"]) ck[d] = { feeling: 3, symptoms: [] };
+  ck["2026-12-01"] = { feeling: 3, symptoms: [], alcohol: 1 };
+  ck["2026-12-02"] = { feeling: 2, symptoms: [], alcohol: 1 }; // hangover, not illness
+  ck["2026-12-03"] = { feeling: 3, symptoms: [], alcohol: 1 };
+  ck["2026-12-04"] = { feeling: 2, symptoms: ["throat", "nose", "cough"], alcohol: 1 };
+  const eps = illnessEpisodes(ck);
+  assert.deepEqual(eps.map((e) => e.onset), ["2026-11-25", "2026-12-04"], "two illnesses; below par after drinks isn't one");
+  const rec = learn(assess(days, ck), ck).record;
+  assert.equal(rec.falseAlarms, 0, "recovery days after 25 Nov aren't false alarms");
+  const dec4 = learn(assess(days, ck), ck).episodes.find((e) => e.onset === "2026-12-04");
+  assert.equal(dec4.caught, true);
+  assert.equal(dec4.leadDays, 1, "warned a day ahead (3 Dec)");
+  // Illness again after 5 clear days counts as new; after 4, it's the same one.
+  assert.equal(illnessEpisodes({ "2026-11-01": { feeling: 1 }, "2026-11-07": { feeling: 1 } }).length, 2);
+  assert.equal(illnessEpisodes({ "2026-11-01": { feeling: 1 }, "2026-11-06": { feeling: 1 } }).length, 1);
+  // Feeling 1, or symptoms, still count after drinking.
+  assert.equal(illnessEpisodes({ "2026-11-01": { feeling: 1, alcohol: 2 } }).length, 1);
+  assert.equal(illnessEpisodes({ "2026-11-01": { feeling: 2, symptoms: ["cough"], alcohol: 2 } }).length, 1);
+}
 console.log("learning tests passed");
