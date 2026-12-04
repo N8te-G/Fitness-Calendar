@@ -90,7 +90,11 @@ export function alcoholLevel(checkin) {
 
 export function selfSick(checkin) {
   if (!checkin) return false;
-  return Number(checkin.feeling) <= 2 || (checkin.symptoms || []).length >= 2;
+  const feeling = Number(checkin.feeling);
+  const symptoms = (checkin.symptoms || []).length;
+  // "Below par" with no symptoms on a morning after drinking is more likely a hangover.
+  if (feeling === 2 && symptoms === 0 && alcoholLevel(checkin) > 0) return false;
+  return feeling <= 2 || symptoms >= 2;
 }
 
 function median(sorted) {
@@ -214,7 +218,8 @@ export const LEARNING = {
   influencePerEpisode: 0.1, // 10% at 3 illnesses, 20% at 4, 30% from 5
   leadDays: 3, // a warning up to 3 days before you felt ill counts as caught
   signalDays: 2, // the days just before onset used to measure each metric's early signal
-  quietDays: 7, // an illness starts after at least a week of feeling fine
+  quietDays: 5, // a new illness needs at least 5 days without feeling unwell before it
+  recoveryDays: 7, // body signals lag behind how you feel: warnings this soon after an illness are recovery
   factorRange: [0.5, 2], // a metric's personal weight stays within half to double its research weight
 };
 
@@ -233,7 +238,7 @@ export function illnessEpisodes(checkins) {
       current.days++;
       continue;
     }
-    // A new run: only an onset if no sick day in the week before.
+    // A new run: only an onset after at least quietDays clear days.
     const quiet = !sickDates.some((x) => x < d && toT(d) - toT(x) <= LEARNING.quietDays * dayMs);
     current = { onset: d, end: d, days: 1, counted: quiet };
     episodes.push(current);
@@ -274,6 +279,9 @@ export function learn(results, checkins) {
       alerts++;
       continue;
     }
+    // In the days after an illness, raised signals are recovery: neither a catch nor a false alarm.
+    const recovering = episodes.some((ep) => r.date > ep.end && r.date <= addDays(ep.end, LEARNING.recoveryDays));
+    if (recovering) continue;
     if (r.alcohol) continue; // a warning after drinking isn't counted as a false alarm
     const after = [0, 1, 2, 3].map((k) => checkins[addDays(r.date, k)]).filter(Boolean);
     if (after.length < 2) continue; // not enough check-ins to know
@@ -285,7 +293,7 @@ export function learn(results, checkins) {
   const usable = judged.filter((e) => e.hasData);
   const sickNear = new Set();
   for (const ep of episodes) {
-    for (let d = addDays(ep.onset, -LEARNING.leadDays - 1); d <= addDays(ep.end, 2); d = addDays(d, 1)) sickNear.add(d);
+    for (let d = addDays(ep.onset, -LEARNING.leadDays - 1); d <= addDays(ep.end, LEARNING.recoveryDays); d = addDays(d, 1)) sickNear.add(d);
   }
   const signals = {};
   for (const key of Object.keys(METRICS)) {
