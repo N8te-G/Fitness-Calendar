@@ -18,6 +18,7 @@
   --building: #75827c;
   --bad-zone: rgba(200, 53, 45, 0.10);
   --band: rgba(23, 107, 91, 0.13);
+  --unwell-band: rgba(200, 53, 45, 0.09);
 
   --font-display: "Space Grotesk", system-ui, sans-serif;
   --font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -28,7 +29,7 @@
     --bg: #111513; --surface: #1a201d; --sunk: #222a26; --line: #2e3833;
     --fg: #e6ece9; --muted: #97a59e; --accent: #5cc4a9; --accent-fg: #0d1a16; --accent-soft: #1c3a32;
     --normal: #4cc27d; --watch: #e2b230; --elevated: #f08a4b; --high: #f0645b; --building: #8f9c96;
-    --bad-zone: rgba(240, 100, 91, 0.14); --band: rgba(92, 196, 169, 0.16);
+    --bad-zone: rgba(240, 100, 91, 0.14); --band: rgba(92, 196, 169, 0.16); --unwell-band: rgba(240, 100, 91, 0.13);
     color-scheme: dark;
   }
 }
@@ -36,7 +37,7 @@
   --bg: #111513; --surface: #1a201d; --sunk: #222a26; --line: #2e3833;
   --fg: #e6ece9; --muted: #97a59e; --accent: #5cc4a9; --accent-fg: #0d1a16; --accent-soft: #1c3a32;
   --normal: #4cc27d; --watch: #e2b230; --elevated: #f08a4b; --high: #f0645b; --building: #8f9c96;
-  --bad-zone: rgba(240, 100, 91, 0.14); --band: rgba(92, 196, 169, 0.16);
+  --bad-zone: rgba(240, 100, 91, 0.14); --band: rgba(92, 196, 169, 0.16); --unwell-band: rgba(240, 100, 91, 0.13);
   color-scheme: dark;
 }
 
@@ -215,6 +216,10 @@ textarea {
 .chart h3 { font: 600 0.85rem var(--font-body); margin: 0 0 4px; display: flex; justify-content: space-between; gap: 8px; }
 .chart h3 span { font-weight: 400; color: var(--muted); font-size: 0.75rem; }
 .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.72rem; color: var(--muted); margin: 0 0 6px; }
+.chart-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.sw { width: 10px; height: 10px; border-radius: 2px; background: var(--lc); display: inline-block; }
+.sw-unwell { width: 14px; background: var(--unwell-band); border-bottom: 3px solid var(--high); border-radius: 2px; }
 .chart text { fill: var(--muted); font-size: 10px; font-family: var(--font-body); }
 
 /* Track record */

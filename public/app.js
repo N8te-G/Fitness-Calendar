@@ -348,10 +348,10 @@ function renderCharts() {
 const CW = 600, CH = 130, PAD = { l: 30, r: 8, t: 8, b: 20 };
 const cx = (i, n) => PAD.l + (n <= 1 ? 0 : (i / (n - 1)) * (CW - PAD.l - PAD.r));
 
-function axisDates(days) {
+function axisDates(days, shift = 0) {
   const n = days.length;
   return days
-    .map((d, i) => (i % 7 === (n - 1) % 7 ? `<text x="${cx(i, n)}" y="${CH - 4}" text-anchor="middle">${esc(new Date(d.date + "T12:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short" }))}</text>` : ""))
+    .map((d, i) => (i % 7 === (n - 1) % 7 ? `<text x="${cx(i, n)}" y="${CH - 4 + shift}" text-anchor="middle">${esc(new Date(d.date + "T12:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short" }))}</text>` : ""))
     .join("");
 }
 
@@ -364,13 +364,30 @@ function scoreChart(days) {
     const h = Math.max(2, y(0) - y(d.score));
     return `<rect x="${cx(i, n) - bw / 2}" y="${y(0) - h}" width="${bw}" height="${h}" rx="2" fill="var(--${d.level})"><title>${esc(shortDate(d.date))}: ${d.level}, score ${d.score.toFixed(1)}</title></rect>`;
   }).join("");
-  const feel = days.map((d, i) => d.checkin && d.checkin.feeling <= 2
-    ? `<circle cx="${cx(i, n)}" cy="${PAD.t + 3}" r="3.5" fill="var(--fg)"><title>Felt ${esc(FEELINGS[d.checkin.feeling].toLowerCase())}</title></circle>` : "").join("");
+  // Days you reported feeling unwell: a tinted column behind the bars, with a marker strip
+  // along the bottom; consecutive days join into one band.
+  const step = n > 1 ? (CW - PAD.l - PAD.r) / (n - 1) : bw;
+  let unwell = "";
+  for (let i = 0; i < n; i++) {
+    if (!days[i].unwell) continue;
+    let j = i;
+    while (j + 1 < n && days[j + 1].unwell) j++;
+    const x0 = Math.max(PAD.l - step / 2, cx(i, n) - step / 2), x1 = cx(j, n) + step / 2;
+    const label = i === j ? shortDate(days[i].date) : `${shortDate(days[i].date)} – ${shortDate(days[j].date)}`;
+    unwell += `<g><title>Felt unwell: ${esc(label)}</title>
+      <rect x="${x0}" y="${PAD.t - 4}" width="${x1 - x0}" height="${y(0) - PAD.t + 4}" rx="3" fill="var(--unwell-band)"/>
+      <rect x="${x0 + 1}" y="${y(0) + 2}" width="${x1 - x0 - 2}" height="4" rx="2" fill="var(--high)"/></g>`;
+    i = j;
+  }
   const lines = [[1, "watch"], [1.75, "elevated"], [2.75, "high"]].map(([v, k]) =>
     `<line x1="${PAD.l}" x2="${CW - PAD.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--${k})" stroke-dasharray="3 4" stroke-width="1" opacity=".7"/>`).join("");
   const ticks = [0, 1, 2, 3, 4].map((v) => `<text x="${PAD.l - 6}" y="${y(v) + 3}" text-anchor="end">${v}</text>`).join("");
-  return `<div class="chart"><h3>Illness risk score <span>● = you felt unwell</span></h3>
-    <svg viewBox="0 0 ${CW} ${CH}" role="img" aria-label="Daily illness risk score for the last ${n} days">${ticks}${lines}${bars}${feel}${axisDates(days)}</svg></div>`;
+  const legend = `<div class="chart-legend">
+    <span><i class="sw lv-normal"></i>Normal</span><span><i class="sw lv-watch"></i>Watch</span>
+    <span><i class="sw lv-elevated"></i>Elevated</span><span><i class="sw lv-high"></i>High</span>
+    <span><i class="sw sw-unwell"></i>You felt unwell</span></div>`;
+  return `<div class="chart"><h3>Illness risk score</h3>${legend}
+    <svg viewBox="0 0 ${CW} ${CH + 6}" role="img" aria-label="Daily illness risk score for the last ${n} days, with the days you felt unwell shaded">${unwell}${ticks}${lines}${bars}${axisDates(days, 6)}</svg></div>`;
 }
 
 function lineChart(days, key, title, note) {

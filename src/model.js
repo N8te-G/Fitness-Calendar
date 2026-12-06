@@ -195,7 +195,7 @@ export function assess(days, checkins = {}, weights = null) {
       .sort((a, b) => w(b[0]) * b[1].zBad - w(a[0]) * a[1].zBad)
       .map(([key, e]) => ({ key, value: e.value, median: e.median, sd: e.sd, z: e.z }));
 
-    out.push({ date, metrics, checkin, z, phys, persist, self, selfParts: selfParts(checkin), score, level, reasons, ready, training, alcohol, damp });
+    out.push({ date, metrics, checkin, z, phys, persist, self, selfParts: selfParts(checkin), score, level, reasons, ready, training, alcohol, damp, unwell: selfSick(checkin) });
 
     // Unwell days, and mornings after 3+ drinks, stay out of later baselines.
     if (selfSick(checkin) || alcohol === 2 || level === "elevated" || level === "high") excluded.add(date);
