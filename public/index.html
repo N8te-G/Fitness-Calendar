@@ -74,22 +74,6 @@
     </form>
   </section>
 
-  <section class="panel reminder" aria-labelledby="reminder-title">
-    <div class="panel-head">
-      <h2 id="reminder-title">Morning reminder</h2>
-      <span id="reminder-state" class="hint"></span>
-    </div>
-    <p class="reminder-text" id="reminder-text">Get a notification each morning if you haven't checked in yet.</p>
-    <div class="reminder-row">
-      <label for="reminder-time" class="time-label">Time
-        <input type="time" id="reminder-time" value="08:00" step="900">
-      </label>
-      <button type="button" class="primary" id="reminder-on">Turn on</button>
-      <button type="button" class="ghost" id="reminder-off" hidden>Turn off</button>
-    </div>
-    <span id="reminder-msg" class="form-msg" role="status"></span>
-  </section>
-
   <section class="panel" aria-labelledby="baseline-title">
     <div class="panel-head">
       <h2 id="baseline-title">Last night vs your baseline</h2>
@@ -122,6 +106,22 @@
     <summary><h2>Data check</h2><span class="hint">What Garmin is sending</span></summary>
     <div id="datacheck"></div>
   </details>
+
+  <section class="panel reminder" aria-labelledby="reminder-title">
+    <div class="panel-head">
+      <h2 id="reminder-title">Morning reminder</h2>
+      <span id="reminder-state" class="hint"></span>
+    </div>
+    <p class="reminder-text" id="reminder-text">Get a notification each morning if you haven't checked in yet.</p>
+    <div class="reminder-row">
+      <label for="reminder-time" class="time-label">Time
+        <input type="time" id="reminder-time" value="08:00" step="900">
+      </label>
+      <button type="button" class="primary" id="reminder-on">Turn on</button>
+      <button type="button" class="ghost" id="reminder-off" hidden>Turn off</button>
+    </div>
+    <span id="reminder-msg" class="form-msg" role="status"></span>
+  </section>
 
   <footer class="about">
     <h2>How it works</h2>
