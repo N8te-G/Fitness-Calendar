@@ -22,8 +22,14 @@ export class Garmin {
 
   bearer(force = false) {
     // Parallel requests share one token exchange instead of each starting their own.
-    if (!this.pending || force) {
-      this.pending = this.fetchBearer(force).finally(() => { this.pending = null; });
+    if (force) {
+      // Only one forced refresh per sync: other refused requests reuse it rather than
+      // each asking Garmin for a new token, which is how apps get blocked.
+      if (!this.refreshed) this.refreshed = this.fetchBearer(true);
+      return this.refreshed;
+    }
+    if (!this.pending) {
+      this.pending = this.fetchBearer(false).finally(() => { this.pending = null; });
     }
     return this.pending;
   }
@@ -37,6 +43,7 @@ export class Garmin {
       method: "POST",
       headers: { Accept: "*/*", Authorization: `ApiKey ${this.apiKey}` },
     });
+    if (res.status === 429) throw new GarminError("rate_limited", "Garmin asked the app to slow down.", 429);
     if (!res.ok) {
       throw new GarminError("garmin_auth", `Garmin rejected the API key (${res.status}). Check the GARMIN_API_KEY secret.`);
     }
@@ -62,6 +69,11 @@ export class Garmin {
         headers: { Accept: "application/json", Authorization: `Bearer ${await this.bearer(attempt > 0)}` },
       });
       if (res.status !== 401) break;
+    }
+    if (res.status === 429) throw new GarminError("rate_limited", "Garmin asked the app to slow down.", 429);
+    // Still refused with a fresh token: stop, rather than keep asking.
+    if (res.status === 401 || res.status === 403) {
+      throw new GarminError("garmin_auth", `Garmin refused the request (${res.status}).`);
     }
     if (!res.ok) throw new GarminError("garmin", `Garmin ${path} returned ${res.status}.`);
     const text = await res.text();
@@ -102,7 +114,7 @@ export class Garmin {
       if (r.status === "fulfilled") raw[names[i]] = r.value;
       else errors[names[i]] = r.reason?.message || String(r.reason);
     });
-    const auth = results.find((r) => r.status === "rejected" && ["garmin_auth", "no_key"].includes(r.reason?.code));
+    const auth = results.find((r) => r.status === "rejected" && ["garmin_auth", "no_key", "rate_limited"].includes(r.reason?.code));
     if (auth) throw auth.reason;
     return { days: extract(raw), errors, fields: inventory(raw) };
   }
