@@ -81,10 +81,13 @@ function showError(err) {
       <ol><li>Turn on Cloudflare Access for this Worker and allow only your email.</li>
       <li>Put your team domain (like <code>yourteam.cloudflareaccess.com</code>) in <code>ACCESS_TEAM_DOMAIN</code> in <code>wrangler.toml</code>, then deploy again.</li></ol>`,
     no_login: `<h2>Sign in again</h2><p>${esc(err.message)} Reload the page to go through the Cloudflare Access login.</p>`,
-    garmin_auth: `<h2>Garmin key problem</h2><p>${esc(err.message)}</p><p>Update the <code>GARMIN_API_KEY</code> secret in GitHub and re-run the deploy. Check-ins still save in the meantime.</p>`,
   };
+  const after = `${err.until ? ` It will try again after ${new Date(err.until).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}.` : ""}`;
+  msgs.paused = `<h2>Waiting before contacting Garmin</h2><p>Garmin refused the app's last requests, so the app is pausing to avoid being blocked.${after} Your stored data and check-ins still work.</p>`;
+  msgs.rate_limited = `<h2>Garmin asked the app to slow down</h2><p>The app is pausing to avoid being blocked.${after} Your stored data and check-ins still work.</p>`;
+  msgs.garmin_auth = `<h2>Garmin key problem</h2><p>${esc(err.message)}</p><p>The app is pausing so it doesn't keep asking.${after} If the key has changed, update the <code>GARMIN_API_KEY</code> secret in GitHub and re-run the deploy; that ends the pause straight away.</p>`;
   msgs.expired = msgs.bad_login = msgs.no_login;
-  msgs.no_key = msgs.garmin_auth;
+  msgs.no_key = `<h2>Garmin key missing</h2><p>${esc(err.message)}</p><p>Add the <code>GARMIN_API_KEY</code> secret in GitHub and re-run the deploy. Check-ins still save in the meantime.</p>`;
   el.innerHTML = msgs[err.code] || `<h2>Couldn't load your data</h2><p>${esc(err.message)}</p>`;
   el.hidden = false;
 }

@@ -16,6 +16,10 @@ const HISTORY_DAYS = BASELINE_DAYS + 30; // enough for a full baseline plus a mo
 // Garmin rejects ranges over 28 days on some endpoints (stress); 27 + 1 overlap day = 28.
 const CHUNK_DAYS = 27;
 const RESYNC_MINUTES = 30;
+// The refresh button can force a sync at most this often.
+const FORCE_COOLDOWN_MS = 2 * 60000;
+// After Garmin refuses or rate-limits the app, stop contacting it for a while: 1h, then 4h, then 24h.
+const PAUSE_HOURS = [1, 4, 24];
 // Bump when the way Garmin data is read changes, so stored history is re-downloaded.
 const EXTRACT_VERSION = 8;
 const RECENT_REFETCH_DAYS = 3; // Garmin fills in last night's data during the morning
@@ -33,7 +37,7 @@ export class Store extends DurableObject {
         } catch (err) {
           if (err.status === 400) throw err;
           // Garmin problems must not block check-ins: report them alongside the stored data.
-          syncError = { code: err.code || "error", message: err.message };
+          syncError = { code: err.code || "error", message: err.message, until: err.until || null };
         }
         return json({ ...(await this.state(today)), syncError });
       }
@@ -73,6 +77,18 @@ export class Store extends DurableObject {
         );
     if (fresh && !force) return;
 
+    const now = Date.now();
+    // Taps of the refresh button closer together than the cooldown don't contact Garmin again.
+    if (force && meta.lastForced && now - meta.lastForced < FORCE_COOLDOWN_MS && fresh) return;
+
+    // Paused after Garmin refused the app: wait it out. A new API key clears the pause.
+    const keyId = garmin ? await fingerprint(this.env.GARMIN_API_KEY || "") : null;
+    if (garmin && meta.pause && meta.pause.keyId === keyId && meta.pause.until > now) {
+      throw Object.assign(new GarminError("paused", "Garmin refused the app's last requests, so it's waiting before trying again.", 503), {
+        until: meta.pause.until,
+      });
+    }
+
     const earliest = addDays(today, -(HISTORY_DAYS - 1));
     const from = current && meta.syncedFrom && meta.syncedFrom <= earliest
       ? minDate(addDays(meta.syncedTo || today, -RECENT_REFETCH_DAYS), addDays(today, -RECENT_REFETCH_DAYS))
@@ -91,7 +107,14 @@ export class Store extends DurableObject {
         // The extra day is only there for its readings; don't store its partial figures.
         delete result.days[fetchFrom];
       } catch (err) {
-        if (err instanceof GarminError && (err.code === "garmin_auth" || err.code === "no_key")) throw err;
+        if (err instanceof GarminError && ["garmin_auth", "rate_limited"].includes(err.code)) {
+          // Back off: no more Garmin requests until the pause ends.
+          const count = meta.pause?.keyId === keyId ? (meta.pause.count || 0) + 1 : 1;
+          const until = now + PAUSE_HOURS[Math.min(count, PAUSE_HOURS.length) - 1] * 3600000;
+          await storage.put("meta", { ...meta, lastForced: force ? now : meta.lastForced, pause: { until, count, keyId, reason: err.code } });
+          throw Object.assign(err, { until });
+        }
+        if (err instanceof GarminError && err.code === "no_key") throw err;
         errors[`${start}…${end}`] = err.message;
         continue;
       }
@@ -118,6 +141,8 @@ export class Store extends DurableObject {
       gotAny: gotAny || !!meta.gotAny,
       fields,
       version: EXTRACT_VERSION,
+      lastForced: force ? now : meta.lastForced,
+      // A successful sync clears any pause.
     });
   }
 
@@ -258,6 +283,11 @@ export class Store extends DurableObject {
       mock: this.env.MOCK === "1",
     };
   }
+}
+
+async function fingerprint(text) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(d)].slice(0, 8).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 function httpError(status, code, message) {
